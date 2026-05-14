@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>Health Insurance Compare – Best Plans & Earn Rewards</title>
+  <meta name="description" content="Compare top health insurance plans from HDFC ERGO, Star Health, Care & more. Click, compare & earn referral commissions.">
+  <meta name="robots" content="index, follow">
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --primary: #0f6fde;
+      --primary-hover: #0b5bb5;
+      --accent: #f59e0b;
+      --border: #e2e8f0;
+      --radius: 18px;
+      --shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.02);
+    }
+    body.dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --border: #334155;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+      padding: 1rem 1rem 2rem;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .theme-toggle {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 40px;
+      padding: 0.4rem 1.2rem;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--text);
+    }
+    /* Fixed 3-column grid always */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.2rem;
+      margin: 2rem 0;
+      overflow-x: auto;
+    }
+    @media (max-width: 768px) {
+      .plans-grid {
+        gap: 0.6rem;
+      }
+    }
+    .plan-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.2rem 0.9rem;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      transition: transform 0.2s;
+      min-width: 0;
+    }
+    .plan-card:hover {
+      transform: translateY(-4px);
+    }
+    .company-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #fff;
+      padding: 2px;
+    }
+    .plan-name {
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+    .price {
+      font-weight: 650;
+      color: var(--primary);
+    }
+    .benefits {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+    .btn-view {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.7rem 1rem;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      text-align: center;
+      margin-top: auto;
+      font-size: 0.9rem;
+    }
+    .btn-view:hover {
+      background: var(--primary-hover);
+    }
+    .referral-section, .earnings-dashboard, .legal-section {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin: 2rem 0;
+      border: 1px solid var(--border);
+    }
+    .share-buttons {
+      display: flex;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin: 1rem 0;
+    }
+    .share-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.5rem 1.2rem;
+      border-radius: 30px;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      color: white;
+      padding: 0.8rem 1.4rem;
+      border-radius: 40px;
+      z-index: 999;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    hr {
+      border-color: var(--border);
+      margin: 1.5rem 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 style="font-size: 1.8rem;">🛡️ HealthCompare</h1>
+      <button class="theme-toggle" id="themeToggle">🌓 <span>Dark</span></button>
+    </div>
+
+    <!-- Plans Grid (loaded dynamically) -->
+    <div id="plansContainer" class="plans-grid">Loading plans...</div>
+
+    <!-- Referral Section -->
+    <div class="referral-section">
+      <h3>👥 Invite & Earn</h3>
+      <p>Share your referral link and earn ₹50 per friend who compares plans.</p>
+      <div style="display:flex; gap:0.6rem; align-items:center; margin:0.8rem 0;">
+        <input type="text" id="referralLink" readonly style="flex:1; background:var(--bg);" value="">
+        <button class="share-btn" id="copyLinkBtn">📋 Copy</button>
+      </div>
+      <div class="share-buttons">
+        <button class="share-btn" id="whatsappShare">💬 WhatsApp</button>
+        <button class="share-btn" id="telegramShare">✈️ Telegram</button>
+      </div>
+    </div>
+
+    <!-- Earnings Dashboard -->
+    <div class="earnings-dashboard">
+      <h3>📊 Your Earnings</h3>
+      <div style="display:flex; gap:2rem; flex-wrap:wrap;">
+        <div><span style="font-weight:600;">Total Clicks:</span> <span id="userClicks">0</span></div>
+        <div><span style="font-weight:600;">Estimated Earnings:</span> ₹<span id="userEarnings">0</span></div>
+      </div>
+      <p style="font-size:0.8rem; margin-top:0.5rem;">*Commission simulated based on referrals.</p>
+    </div>
+
+    <!-- Legal Compliance -->
+    <div class="legal-section">
+      <h4>📜 Disclaimer</h4>
+      <p style="font-size:0.9rem;">We are not an insurance provider. We only compare plans and may earn affiliate commissions when you visit partner sites. Policy details are subject to insurer terms. No guaranteed approval or misleading claims are made.</p>
+      <h4 style="margin-top:1rem;">🔏 Privacy Policy</h4>
+      <p style="font-size:0.9rem;">We do not store personal health information. Click and referral data are anonymized. No data is shared with third parties except for affiliate tracking.</p>
+      <h4 style="margin-top:1rem;">📝 Terms & Conditions</h4>
+      <p style="font-size:0.9rem;">By using this site, you agree to our comparison service. Affiliate earnings are estimates and may vary. We reserve the right to modify plans displayed.</p>
+    </div>
+  </div>
+
+  <script>
+    // ---------- FIREBASE CONFIG (REPLACE WITH YOUR OWN) ----------
+            const firebaseConfig = {
+  apiKey: "AIzaSyDcOYBwysRXcOVpisMp7B-Wt801TlZkAK0",
+  authDomain: "insurance-compare-51633.firebaseapp.com",
+  projectId: "insurance-compare-51633",
+  storageBucket: "insurance-compare-51633.firebasestorage.app",
+  messagingSenderId: "525722845636",
+  appId: "1:525722845636:web:6dc534eb4a8cf645dc6491"
+};
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ---------- USER ID MANAGEMENT ----------
+    function getUserId() {
+      let uid = localStorage.getItem('health_uid');
+      if (!uid) {
+        // Check URL param for referral
+        const params = new URLSearchParams(window.location.search);
+        const refParam = params.get('ref');
+        if (refParam) {
+          uid = refParam;
+          localStorage.setItem('ref_id', refParam);
+        } else {
+          uid = 'user_' + Math.random().toString(36).substr(2, 9);
+        }
+        localStorage.setItem('health_uid', uid);
+      }
+      return uid;
+    }
+
+    const currentUserId = getUserId();
+
+    // If ref param exists and not already stored, store it
+    const urlParams = new URLSearchParams(window.location.search);
+    const refFromUrl = urlParams.get('ref');
+    if (refFromUrl && !localStorage.getItem('ref_id')) {
+      localStorage.setItem('ref_id', refFromUrl);
+    }
+
+    // ---------- THEME SWITCHER ----------
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        body.classList.add('dark');
+        themeToggle.innerHTML = '☀️ <span>Light</span>';
+      } else {
+        body.classList.remove('dark');
+        themeToggle.innerHTML = '🌓 <span>Dark</span>';
+      }
+    }
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener('click', () => {
+      const newTheme = body.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem('theme', newTheme);
+      applyTheme(newTheme);
+    });
+
+    // ---------- REFERRAL LINK ----------
+    const referralLinkInput = document.getElementById('referralLink');
+    const baseUrl = window.location.origin + window.location.pathname;
+    referralLinkInput.value = `${baseUrl}?ref=${currentUserId}`;
+
+    // Share message
+    const shareMessage = `Best Health Insurance Plans Compare Here 👇 ${referralLinkInput.value}`;
+
+    document.getElementById('copyLinkBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(referralLinkInput.value).then(() => {
+        showToast('Link copied!');
+      }).catch(() => showToast('Copy failed'));
+    });
+
+    document.getElementById('whatsappShare').addEventListener('click', () => {
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, '_blank');
+    });
+
+    document.getElementById('telegramShare').addEventListener('click', () => {
+      window.open(`https://t.me/share/url?url=${encodeURIComponent(referralLinkInput.value)}&text=${encodeURIComponent(shareMessage)}`, '_blank');
+    });
+
+    // ---------- LOAD PLANS FROM FIREBASE ----------
+    const plansContainer = document.getElementById('plansContainer');
+
+    function loadPlans() {
+      db.ref('plans').once('value').then(snap => {
+        const plansObj = snap.val() || {};
+        const plans = Object.entries(plansObj)
+          .map(([id, p]) => ({ id, ...p }))
+          .filter(p => p.enabled !== false); // only enabled plans
+        if (plans.length === 0) {
+          plansContainer.innerHTML = '<p>No plans available right now.</p>';
+          return;
+        }
+        renderPlans(plans);
+      }).catch(err => {
+        plansContainer.innerHTML = '<p>Error loading plans.</p>';
+        console.error(err);
+      });
+    }
+
+    function renderPlans(plans) {
+      plansContainer.innerHTML = plans.map(plan => `
+        <div class="plan-card">
+          <img src="${plan.logo || 'https://via.placeholder.com/44'}" alt="${plan.company}" class="company-logo" onerror="this.src='https://via.placeholder.com/44'">
+          <div class="plan-name">${plan.planName || 'Plan'}</div>
+          <div class="price">${plan.price || 'N/A'}</div>
+          <div class="benefits">${plan.benefits || 'Comprehensive cover'}</div>
+          <button class="btn-view" data-plan-id="${plan.id}" data-link="${plan.affiliateLink || '#'}">View Plan</button>
+        </div>
+      `).join('');
+
+      // Attach click handlers
+      document.querySelectorAll('.btn-view').forEach(btn => {
+        btn.addEventListener('click', handlePlanClick);
+      });
+    }
+
+    // ---------- CLICK TRACKING & REDIRECT ----------
+    async function handlePlanClick(e) {
+      const btn = e.currentTarget;
+      const planId = btn.dataset.planId;
+      const affiliateLink = btn.dataset.link;
+
+      if (!planId || !affiliateLink || affiliateLink === '#') {
+        showToast('Affiliate link not available');
+        return;
+      }
+
+      // Save click to Firebase
+      const clickData = {
+        userId: currentUserId,
+        planId: planId,
+        timestamp: firebase.database.ServerValue.TIMESTAMP
+      };
+
+      try {
+        // Push to referrals
+        await db.ref('referrals').push(clickData);
+        // Update user clicks count (simple increment)
+        const userRef = db.ref(`users/${currentUserId}`);
+        const snap = await userRef.once('value');
+        const userData = snap.val() || {};
+        const currentClicks = userData.clicks || 0;
+        const currentEarnings = userData.earnings || 0;
+        await userRef.update({
+          clicks: currentClicks + 1,
+          earnings: currentEarnings + 50 // ₹50 per click simulation
+        });
+        // Update UI
+        loadUserEarnings();
+      } catch (err) {
+        console.error('Tracking error:', err);
+        // Still redirect even if tracking fails
+      }
+      // Redirect to affiliate link
+      window.location.href = affiliateLink;
+    }
+
+    // ---------- EARNINGS DISPLAY ----------
+    async function loadUserEarnings() {
+      try {
+        const snap = await db.ref(`users/${currentUserId}`).once('value');
+        const data = snap.val() || {};
+        document.getElementById('userClicks').textContent = data.clicks || 0;
+        document.getElementById('userEarnings').textContent = data.earnings || 0;
+      } catch (e) {
+        console.warn('Could not load earnings');
+      }
+    }
+
+    // ---------- TOAST ----------
+    function showToast(msg) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Initial load
+    loadPlans();
+    loadUserEarnings();
+  </script>
+</body>
+</html>    
